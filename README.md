@@ -81,7 +81,11 @@ A comprehensive web-based management system for Skills Enhancement Ghana, design
 - **Password**: BrianDollar12....
 - **Role**: Admin
 - **Status**: ✅ Hardcoded in system (no database dependency)
-- **Features**: Full system access, can query all database data
+- **Features**: 
+  - Full system access, can query all database data
+  - **Role Switching**: Can access any role dashboard (Hub Manager, Training Manager, Private Sector, Learner)
+  - **Master Dashboard**: Comprehensive system overview with role-specific views
+  - **Testing Capability**: Test all role functionalities without creating separate accounts
 
 ### Creating New Accounts
 - **Learners**: Use the registration form on the landing page
@@ -141,6 +145,7 @@ se-ghana/
 
 ### Authentication System
 - **Hardcoded Admin Login** - Reliable admin access without database dependency
+- **Role Switching System** - Admin can switch between all roles to test their dashboards
 - **Dual Login System** - Staff vs Learner authentication
 - **Role-based Access Control** - Permission-based navigation
 - **Session Management** - Secure session handling
@@ -212,6 +217,7 @@ se-ghana/
 3. Create and manage user accounts
 4. Monitor system statistics
 5. Generate reports and analytics
+6. **Switch between roles** to test all system functionalities
 
 ## 🐛 Troubleshooting
 
