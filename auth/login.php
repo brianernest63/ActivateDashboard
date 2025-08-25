@@ -1,16 +1,36 @@
 <?php
 session_start();
-require_once("../config/db.php");
-require_once("../includes/roles.php");
+
+// Initialize variables
+$pdo = null;
+$roles = [];
+
+// Try to connect to database, but don't fail if it's not available
+try {
+    require_once("../config/db.php");
+    require_once("../includes/roles.php");
+    // Fetch all roles for dropdown
+    $roles = getAllRoles($pdo);
+} catch (Exception $e) {
+    // Database connection failed, but we can still handle admin login
+    $roles = [
+        ['id' => 1, 'name' => 'Admin'],
+        ['id' => 2, 'name' => 'Hub Manager'],
+        ['id' => 3, 'name' => 'Training Manager'],
+        ['id' => 4, 'name' => 'Finance'],
+        ['id' => 5, 'name' => 'M&E'],
+        ['id' => 6, 'name' => 'Procurement'],
+        ['id' => 7, 'name' => 'Private Sector'],
+        ['id' => 8, 'name' => 'Project Manager'],
+        ['id' => 9, 'name' => 'Learner']
+    ];
+}
 
 // If already logged in, redirect to dashboard
 if (isset($_SESSION['user_id'])) {
     header("Location: ../pages/dashboard.php");
     exit();
 }
-
-// Fetch all roles for dropdown
-$roles = getAllRoles($pdo);
 
 $error = "";
 $login_type = $_GET['type'] ?? 'staff'; // 'staff' or 'learner'
@@ -57,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     
                     header("Location: ../pages/dashboard.php");
                     exit();
-                } else {
+                } else if ($pdo) {
                     // Regular staff login (users table)
                     $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ? AND role_id = ? AND is_active = 1");
                     $stmt->execute([$email, $role_id]);
@@ -80,11 +100,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     } else {
                         $error = "Invalid email, password, or role for staff account.";
                     }
+                } else {
+                    $error = "Database not available. Only admin login is supported at this time.";
                 }
             }
         }
     } catch (Exception $e) {
-        $error = "Login error: " . $e->getMessage();
+        if ($pdo) {
+            $error = "Login error: " . $e->getMessage();
+        } else {
+            $error = "Database connection failed. Only admin login is supported at this time.";
+        }
     }
 }
 ?>

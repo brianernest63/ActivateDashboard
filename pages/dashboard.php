@@ -1,8 +1,24 @@
 <?php
 session_start();
-require_once("../config/db.php");
-require_once("../includes/auth.php");
-require_once("../includes/roles.php");
+
+// Initialize variables
+$pdo = null;
+$role_name = 'Admin'; // Default for admin
+
+// Try to connect to database, but don't fail if it's not available
+try {
+    require_once("../config/db.php");
+    require_once("../includes/auth.php");
+    require_once("../includes/roles.php");
+    
+    // Fetch role name
+    $stmt = $pdo->prepare("SELECT role_name FROM roles WHERE id = ?");
+    $stmt->execute([$role_id]);
+    $role_name = $stmt->fetchColumn();
+} catch (Exception $e) {
+    // Database connection failed, but we can still show admin dashboard
+    $role_name = 'Admin';
+}
 
 // Check if user is logged in
 if (!isset($_SESSION['user_id'])) {
@@ -15,11 +31,6 @@ $role_id = $_SESSION['role_id'];
 $full_name = $_SESSION['full_name'];
 $user_type = $_SESSION['user_type'] ?? 'staff';
 
-// Fetch role name
-$stmt = $pdo->prepare("SELECT role_name FROM roles WHERE id = ?");
-$stmt->execute([$role_id]);
-$role_name = $stmt->fetchColumn();
-
 // Dashboard metrics based on role
 $metrics = [];
 $recent_activities = [];
@@ -31,51 +42,72 @@ $monthly_data = [];
 
 if ($role_name === "Admin" || $user_type === 'admin') {
     // Admin sees everything - Comprehensive system metrics
-    $metrics['total_learners'] = $pdo->query("SELECT COUNT(*) FROM learners")->fetchColumn();
-    $metrics['total_hubs'] = $pdo->query("SELECT COUNT(*) FROM hubs")->fetchColumn();
-    $metrics['total_courses'] = $pdo->query("SELECT COUNT(*) FROM courses")->fetchColumn();
-    $metrics['total_users'] = $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-    $metrics['total_attendance_records'] = $pdo->query("SELECT COUNT(*) FROM attendance")->fetchColumn();
-    $metrics['total_portfolios'] = $pdo->query("SELECT COUNT(*) FROM portfolios")->fetchColumn();
-    $metrics['total_stipends'] = $pdo->query("SELECT COUNT(*) FROM stipends")->fetchColumn();
-    $metrics['active_hubs'] = $pdo->query("SELECT COUNT(*) FROM hubs WHERE is_active = 1")->fetchColumn();
-    $metrics['active_courses'] = $pdo->query("SELECT COUNT(*) FROM courses WHERE is_active = 1")->fetchColumn();
-    $metrics['active_users'] = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 1")->fetchColumn();
-    
-    // Learner status counts
-    $stmt = $pdo->query("SELECT status, COUNT(*) as count FROM learner_status GROUP BY status");
-    $status_counts = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Stipend status breakdown
-    $stmt = $pdo->query("SELECT status, COUNT(*) as count FROM stipends GROUP BY status");
-    $stipend_counts = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Hub distribution
-    $stmt = $pdo->query("SELECT h.hub_name, COUNT(l.id) as learner_count FROM hubs h LEFT JOIN learners l ON h.id = l.hub_id GROUP BY h.id, h.hub_name ORDER BY learner_count DESC");
-    $hub_distribution = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Course enrollment
-    $stmt = $pdo->query("SELECT c.course_name, COUNT(l.id) as enrolled_count FROM courses c LEFT JOIN learners l ON c.id = l.course_id GROUP BY c.id, c.course_name ORDER BY enrolled_count DESC");
-    $course_enrollment = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Monthly registration data for scatter plot
-    $stmt = $pdo->query("
-        SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count 
-        FROM learners 
-        WHERE created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
-        GROUP BY DATE_FORMAT(created_at, '%Y-%m') 
-        ORDER BY month
-    ");
-    $monthly_data = $stmt->fetchAll(PDO::FETCH_ASSOC);
-    
-    // Recent activities
-    $recent_activities = $pdo->query("
-        SELECT 'New Learner Registration' as activity, l.first_name, l.surname, l.created_at, 'learner' as type
-        FROM learners l 
-        ORDER BY l.created_at DESC LIMIT 10
-    ")->fetchAll(PDO::FETCH_ASSOC);
-    
-} elseif ($role_name === "Hub Manager") {
+    if ($pdo) {
+        // Database is available, fetch real data
+        $metrics['total_learners'] = $pdo->query("SELECT COUNT(*) FROM learners")->fetchColumn();
+        $metrics['total_hubs'] = $pdo->query("SELECT COUNT(*) FROM hubs")->fetchColumn();
+        $metrics['total_courses'] = $pdo->query("SELECT COUNT(*) FROM courses")->fetchColumn();
+        $metrics['total_users'] = $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+        $metrics['total_attendance_records'] = $pdo->query("SELECT COUNT(*) FROM attendance")->fetchColumn();
+        $metrics['total_portfolios'] = $pdo->query("SELECT COUNT(*) FROM portfolios")->fetchColumn();
+        $metrics['total_stipends'] = $pdo->query("SELECT COUNT(*) FROM stipends")->fetchColumn();
+        $metrics['active_hubs'] = $pdo->query("SELECT COUNT(*) FROM hubs WHERE is_active = 1")->fetchColumn();
+        $metrics['active_courses'] = $pdo->query("SELECT COUNT(*) FROM courses WHERE is_active = 1")->fetchColumn();
+        $metrics['active_users'] = $pdo->query("SELECT COUNT(*) FROM users WHERE is_active = 1")->fetchColumn();
+        
+        // Learner status counts
+        $stmt = $pdo->query("SELECT status, COUNT(*) as count FROM learner_status GROUP BY status");
+        $status_counts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Stipend status breakdown
+        $stmt = $pdo->query("SELECT status, COUNT(*) as count FROM stipends GROUP BY status");
+        $stipend_counts = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Hub distribution
+        $stmt = $pdo->query("SELECT h.hub_name, COUNT(l.id) as learner_count FROM hubs h LEFT JOIN learners l ON h.id = l.hub_id GROUP BY h.id, h.hub_name ORDER BY learner_count DESC");
+        $hub_distribution = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Course enrollment
+        $stmt = $pdo->query("SELECT c.course_name, COUNT(l.id) as enrolled_count FROM courses c LEFT JOIN learners l ON c.id = l.course_id GROUP BY c.id, c.course_name ORDER BY enrolled_count DESC");
+        $course_enrollment = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Monthly registration data for scatter plot
+        $stmt = $pdo->query("
+            SELECT DATE_FORMAT(created_at, '%Y-%m') as month, COUNT(*) as count 
+            FROM learners 
+            WHERE created_at >= DATE_SUB(NOW(), INTERVAL 12 MONTH)
+            GROUP BY DATE_FORMAT(created_at, '%Y-%m') 
+            ORDER BY month
+        ");
+        $monthly_data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        
+        // Recent activities
+        $recent_activities = $pdo->query("
+            SELECT 'New Learner Registration' as activity, l.first_name, l.surname, l.created_at, 'learner' as type
+            FROM learners l 
+            ORDER BY l.created_at DESC LIMIT 10
+        ")->fetchAll(PDO::FETCH_ASSOC);
+    } else {
+        // Database not available, show demo data
+        $metrics['total_learners'] = 0;
+        $metrics['total_hubs'] = 0;
+        $metrics['total_courses'] = 0;
+        $metrics['total_users'] = 0;
+        $metrics['total_attendance_records'] = 0;
+        $metrics['total_portfolios'] = 0;
+        $metrics['total_stipends'] = 0;
+        $metrics['active_hubs'] = 0;
+        $metrics['active_courses'] = 0;
+        $metrics['active_users'] = 0;
+        
+        $status_counts = [];
+        $stipend_counts = [];
+        $hub_distribution = [];
+        $course_enrollment = [];
+        $monthly_data = [];
+        $recent_activities = [];
+    }
+} elseif ($role_name === "Hub Manager" && $pdo) {
     // Hub Manager sees hub-specific data
     $stmt = $pdo->prepare("SELECT hub_id FROM users WHERE id = ?");
     $stmt->execute([$user_id]);
@@ -95,12 +127,12 @@ if ($role_name === "Admin" || $user_type === 'admin') {
         $metrics['completed_learners'] = $stmt->fetchColumn();
     }
     
-} elseif ($role_name === "Training Manager") {
+} elseif ($role_name === "Training Manager" && $pdo) {
     // Training Manager sees training-related data
     $metrics['total_learners'] = $pdo->query("SELECT COUNT(*) FROM learners")->fetchColumn();
     $metrics['total_courses'] = $pdo->query("SELECT COUNT(*) FROM courses")->fetchColumn();
     
-} elseif ($user_type === 'learner') {
+} elseif ($user_type === 'learner' && $pdo) {
     // Learner sees their own data
     $stmt = $pdo->prepare("SELECT * FROM learners WHERE id = ?");
     $stmt->execute([$user_id]);
