@@ -97,7 +97,7 @@
             <h1 class="text-6xl md:text-8xl font-black mb-8 leading-tight drop-shadow-2xl">
                 <span class="block text-white typewriter-text" data-text="Empowering">Empowering</span>
                 <span class="block text-ghana-gold drop-shadow-lg typewriter-text" data-text="Ghana's Future">Ghana's Future</span>
-            </h1>
+                </h1>
             
             <!-- Subtitle -->
             <p class="text-2xl md:text-3xl max-w-4xl mx-auto leading-relaxed mb-12 text-white/95 drop-shadow-lg font-light">
